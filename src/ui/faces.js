@@ -198,3 +198,21 @@ export function faceSVG(face) {
   cache.set(key, out);
   return out;
 }
+
+const imageCache = new Map();
+
+/**
+ * Taş yüzünü CSS arka plan görseli olarak döndürür (Aşama 3.2, performans).
+ * 42 farklı yüz yalnızca bir kez çözülür; 144 taş aynı hazır görselleri paylaşır.
+ * Böylece her Yeni Oyun'da 144 ayrı SVG ağacı kurulmaz ve eski tabletlerde
+ * taşların çizimi çok daha ucuz olur. (Görsel içindeki yazılar sistem fontunu kullanır.)
+ */
+export function faceImage(face) {
+  const key = `${face.kind}-${face.value}`;
+  let url = imageCache.get(key);
+  if (!url) {
+    url = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(faceSVG(face))}")`;
+    imageCache.set(key, url);
+  }
+  return url;
+}

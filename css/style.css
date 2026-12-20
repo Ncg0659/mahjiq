@@ -1,32 +1,38 @@
-/* MAHJIQ — Aşama 2 (revizyon): Koyu Ceviz Masa
-   Renkler: koyu kahve #4B2E1F / #2A1B12, krem #F8E7CB, kırmızı #9E1B1F, yeşil #0E5A44, altın #D4AF37.
-   Önemli: taşların boyutu ve konumu boardView.js'te hesaplanır; bu dosya yalnızca görünümü değiştirir.
-   Üst çubuğun yüksekliği ve masa boşlukları Aşama 1 ile aynı tutulur (taş boyutları değişmesin).
-   Arka plan görselleri yalnızca ahşap masa fotoğrafıdır; logo, düğme, sayaç ve taşlar HTML/CSS
-   katmanlarıdır. Görsel yüklenemezse altındaki ceviz rengi degrade görünür. */
+/* MAHJIQ — Aşama 3.2: Aydınlık görünüm (ilk taslak)
+   Hedef: açık, ferah, yüksek kontrastlı ekran ve 5 yıllık bir tablette akıcı oyun.
+   Renkler: krem zemin #FBF6EC → #EBDDBF, koyu kahve yazı #3A2A1E, MAHJIQ kırmızısı #B3171F,
+            yeşil #127048, altın #D9A520.
+
+   PERFORMANS KURALLARI (eski tabletler için):
+   - Oyun masasında bulanık gölge (blur) yok; yalnızca keskin kenarlı, düz gölgeler.
+   - Tam ekran fotoğraf yok; zemin tek bir degrade.
+   - Animasyonlar yalnızca transform ve opacity kullanır; filtre (blur, drop-shadow) yok.
+   - Taş yüzleri önbellekli arka plan görselleridir (faces.js → faceImage).
+   Önemli: üst çubuğun yüksekliği ve masa boşlukları önceki sürümlerle aynıdır (taş boyutları değişmesin). */
 
 :root {
-  --walnut: #4b2e1f;
-  --walnut-dark: #2a1b12;
-  --cream: #f8e7cb;
-  --cream-light: #fffaf0;
-  --cream-dark: #e6cfa3;
-  --red: #9e1b1f;
-  --red-light: #c8262e;
-  --tile-green: #17845a;
-  --tile-green-dark: #0b4a35;
-  --gold: #d4af37;
-  --gold-light: #f2d57a;
-  --ink: #3a2417;
+  --bg-light: #fffcf5;
+  --bg: #f6eedd;
+  --bg-deep: #e9dabc;
+  --ink: #3a2a1e;
+  --ink-soft: #6b5440;
+  --red: #b3171f;
+  --red-dark: #7f0f15;
+  --green: #127048;
+  --green-dark: #0b4d31;
+  --gold: #d9a520;
+  --gold-light: #f6d77a;
+  --line: #e2d2b0;
+  --white: #ffffff;
+  --tile-face: #fffdf6;
+  --tile-green: #1e8a5a;
+  --tile-green-dark: #0f5a3a;
   --serif: Georgia, "Times New Roman", serif;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
-  /* Görsel yüklenmezse görünen yedek: ceviz rengi + sol üstten sıcak ışık */
-  --walnut-fallback:
-    radial-gradient(ellipse 70% 60% at 12% 0%, rgba(255, 190, 115, 0.35) 0%, rgba(255, 170, 90, 0) 70%),
-    linear-gradient(172deg, #6a412a 0%, #4b2e1f 40%, #2a1810 100%);
+  --room: radial-gradient(ellipse 90% 75% at 50% 30%, var(--bg-light) 0%, var(--bg) 55%, var(--bg-deep) 100%);
 }
 
 * { box-sizing: border-box; }
@@ -43,35 +49,25 @@ body {
   flex-direction: column;
   height: 100dvh;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: var(--cream);
-  background: var(--walnut-dark);
+  color: var(--ink);
+  background: var(--bg);
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
 
-/* ---------- Arka planlar (ekranı doldurur, oranı korur, ortadan kırpar) ---------- */
+/* ---------- Zemin (fotoğraf yok: tek degrade) ---------- */
 .bg {
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background-color: var(--walnut);
-  background-repeat: no-repeat;
-  background-size: cover, cover, cover;
-  background-position: center, center, center;
+  background: var(--room);
 }
-.bg-game {
-  position: fixed;
-  background-image: url("../assets/bg/mahjiq-bg-game.webp"), var(--walnut-fallback);
-  /* Işık huzmeleri sol üstte: dar ekranda da görünsün diye sola yaslı */
-  background-position: left center, center, center;
-}
-.bg-menu { background-image: url("../assets/bg/mahjiq-bg-menu.webp"), var(--walnut-fallback); }
-.bg-victory { background-image: url("../assets/bg/mahjiq-bg-victory.webp"), var(--walnut-fallback); }
+.bg-game { position: fixed; }
 
-/* ---------- Üst çubuk (masanın üstünde, ayrı bir şerit değil) ---------- */
+/* ---------- Üst çubuk ---------- */
 .topbar {
   position: relative;
   flex: 0 0 auto;
@@ -79,25 +75,22 @@ body {
   align-items: center;
   gap: 10px;
   padding: calc(6px + var(--safe-t)) calc(10px + var(--safe-r)) 6px calc(10px + var(--safe-l));
-  background: linear-gradient(180deg, rgba(20, 9, 4, 0.5) 0%, rgba(20, 9, 4, 0) 100%);
   z-index: 10;
 }
 .brand {
-  /* Aşama 2.1: 42 → 50 px (%19). Negatif alt boşluk sayesinde üst çubuğun yüksekliği
-     (ve dolayısıyla taş boyutları) değişmez; logo çubuğun alt payına doğru uzanır. */
+  /* 50 px; negatif alt boşluk sayesinde üst çubuğun yüksekliği (ve taş boyutları) değişmez */
   width: 50px;
   height: 50px;
   margin-bottom: -6px;
   border-radius: 12px;
   flex: 0 0 auto;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 2px 0 rgba(90, 60, 25, 0.18);
 }
-/* Dar (dikey telefon) ekranlarda sayaçlara yer kalsın: önceki boyut korunur */
 @media (max-width: 480px) {
   .brand { width: 42px; height: 42px; margin-bottom: 0; border-radius: 10px; }
 }
 .stats { flex: 1 1 auto; display: flex; justify-content: center; gap: 10px; }
-/* Sayaçlar: koyu ahşap plaka */
+/* Sayaçlar: beyaz kart, düz alt kenar */
 .stat {
   display: flex;
   flex-direction: column;
@@ -106,21 +99,20 @@ body {
   padding: 3px 14px 4px;
   line-height: 1.1;
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(61, 37, 23, 0.92) 0%, rgba(36, 21, 12, 0.95) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 225, 180, 0.22),
-    inset 0 0 0 1px rgba(255, 220, 170, 0.14),
-    0 3px 0 #140a05,
-    0 6px 12px rgba(0, 0, 0, 0.4);
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--line), 0 3px 0 var(--line);
 }
-.stat-label { font-size: 12px; font-weight: 700; color: var(--cream); }
-.stat-value { font-size: 22px; font-weight: 800; color: #eac25a; font-variant-numeric: tabular-nums; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5); }
-.stat-value.bump { animation: bump 0.35s ease; }
+.stat-label { font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+.stat-value { font-size: 22px; font-weight: 800; color: var(--green); font-variant-numeric: tabular-nums; }
+.stat-value.bump { animation: bump 0.3s ease; }
 @keyframes bump {
-  40% { transform: scale(1.18); color: var(--gold-light); }
+  40% { transform: scale(1.15); }
 }
 
-/* ---------- Düğmeler ---------- */
+/* Sağ üst kontroller: İpucu + Yeni Oyun */
+.actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+
+/* ---------- Düğmeler (düz, üç boyutlu alt kenar; bulanık gölge yok) ---------- */
 .btn {
   font: inherit;
   font-weight: 800;
@@ -131,31 +123,23 @@ body {
   border: 0;
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 0.08s ease, filter 0.15s ease;
 }
 .btn-icon-text { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .btn .ico { width: 1.15em; height: 1.15em; flex: 0 0 auto; }
-/* Kırmızı, üç boyutlu ana düğme */
 .btn-red {
-  color: #fff3dc;
-  background: linear-gradient(180deg, #d0353a 0%, var(--red-light) 18%, var(--red) 62%, #821519 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 210, 190, 0.6),
-    inset 0 -2px 0 rgba(0, 0, 0, 0.18),
-    0 4px 0 #5a0c0f,
-    0 8px 16px rgba(0, 0, 0, 0.4);
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+  color: #fff;
+  background: linear-gradient(180deg, #cf2a32 0%, var(--red) 70%);
+  box-shadow: inset 0 1px 0 rgba(255, 210, 200, 0.55), 0 4px 0 var(--red-dark);
 }
-/* Krem, sade ikincil düğme */
+/* İkincil düğme: beyaz, yeşil yazı */
 .btn-cream {
-  color: var(--walnut);
-  background: linear-gradient(180deg, var(--cream-light) 0%, var(--cream) 60%, var(--cream-dark) 100%);
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 3px 0 #a88a5c,
-    0 7px 14px rgba(0, 0, 0, 0.35);
+  color: var(--green-dark);
+  background: var(--white);
+  box-shadow: inset 0 0 0 1.5px var(--line), 0 4px 0 #cdb88f;
 }
-.btn:active { transform: translateY(2px); filter: brightness(0.96); }
+.btn:active { transform: translateY(3px); }
+.btn-red:active { box-shadow: inset 0 1px 0 rgba(255, 210, 200, 0.55), 0 1px 0 var(--red-dark); }
+.btn-cream:active { box-shadow: inset 0 0 0 1.5px var(--line), 0 1px 0 #cdb88f; }
 .btn-big { font-size: 22px; min-height: 56px; padding: 10px 40px; }
 .btn-wide { min-width: 180px; }
 
@@ -165,22 +149,22 @@ body {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  min-width: 260px;
-  min-height: 66px;
-  padding: 10px 44px 10px 36px;
-  border-radius: 22px;
-  font-size: 30px;
+  min-width: 280px;
+  min-height: 70px;
+  padding: 10px 46px 10px 38px;
+  border-radius: 24px;
+  font-size: 32px;
+  box-shadow: inset 0 1px 0 rgba(255, 210, 200, 0.55), 0 6px 0 var(--red-dark);
 }
-.ico-play { width: 30px; height: 30px; color: var(--cream); filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.3)); }
+.ico-play { width: 32px; height: 32px; color: #fff; }
 
-/* Nasıl Oynanır? düğmesi (Oyna'nın altında, ikincil) */
 .btn-info {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 46px;
-  padding: 8px 20px;
-  font-size: 17px;
+  min-height: 48px;
+  padding: 8px 22px;
+  font-size: 18px;
 }
 .btn-info svg { width: 22px; height: 22px; }
 
@@ -189,55 +173,48 @@ body {
   flex: 1 1 auto;
   position: relative;
   min-height: 0;
-  /* Aşama 1 ile aynı boşluklar: taş boyutları değişmesin */
   margin: 6px calc(6px + var(--safe-r)) calc(6px + var(--safe-b)) calc(6px + var(--safe-l));
   touch-action: manipulation;
   z-index: 1;
 }
 .board {
   position: absolute;
-  /* Taşların z-index'leri yalnızca masanın içinde geçerli; pencereler hep üstte kalır */
   isolation: isolate;
   z-index: 0;
 }
 
-/* ---------- Taşlar: fildişi/seramik ----------
-   Işık sol üstten gelir (masa fotoğrafındaki gibi): pah üst-solda açık, alt-sağda koyu;
-   kalınlık (önce fildişi, sonra yeşil taban) ve gölge alt-sağa düşer. */
+/* ---------- Taşlar: fildişi yüz, krem + yeşil kalınlık, düz gölge ----------
+   Hepsi keskin kenarlı (blur yok): eski tabletlerde çizimi çok daha ucuz. */
 .tile, .deco-tile {
   position: absolute;
   width: var(--w);
   height: var(--h);
-  border-radius: calc(var(--w) * 0.16);
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 22%),
-    radial-gradient(120% 90% at 25% 12%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 55%),
-    linear-gradient(160deg, #fffcf3 0%, #fbf1dc 50%, #efe0bd 100%);
+  border-radius: calc(var(--w) * 0.15);
+  background: linear-gradient(160deg, #ffffff 0%, var(--tile-face) 45%, #f3e8cf 100%);
   box-shadow:
-    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.95),
-    inset -1.5px -1.5px 0 rgba(160, 120, 65, 0.3),
-    inset 0 0 0 1px rgba(120, 88, 40, 0.22),
-    calc(var(--s) * 0.3) calc(var(--s) * 0.3) 0 #f1e3c1,
-    calc(var(--s) * 0.55) calc(var(--s) * 0.55) 0 #dcc796,
-    calc(var(--s) * 0.78) calc(var(--s) * 0.78) 0 var(--tile-green),
-    var(--s) var(--s) 0 #106a48,
-    calc(var(--s) + 1px) calc(var(--s) + 1px) 0 var(--tile-green-dark),
-    calc(var(--s) + 3px) calc(var(--s) + 5px) calc(var(--s) * 2) rgba(22, 9, 3, 0.55);
+    inset 0 0 0 1px rgba(120, 90, 40, 0.28),
+    calc(var(--s) * 0.45) calc(var(--s) * 0.45) 0 #eadcbc,
+    calc(var(--s) * 0.8) calc(var(--s) * 0.8) 0 var(--tile-green),
+    var(--s) var(--s) 0 var(--tile-green-dark),
+    calc(var(--s) * 1.7) calc(var(--s) * 1.7) 0 rgba(90, 60, 25, 0.16);
 }
 .tile {
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 0.14s ease, opacity 0.25s ease;
+  transition: transform 0.12s ease, opacity 0.22s ease;
   outline: none;
 }
-.tile .face, .deco-tile .face {
+/* Taş yüzü: önbellekli görsel (faces.js → faceImage) */
+.tile .face {
   position: absolute;
   inset: 4%;
   pointer-events: none;
+  background: center / contain no-repeat;
 }
-.tile .face svg, .deco-tile .face svg { width: 100%; height: 100%; display: block; }
+.deco-tile .face { position: absolute; inset: 4%; pointer-events: none; }
+.deco-tile .face svg { width: 100%; height: 100%; display: block; }
 
-/* Seçili taş: sade ama belirgin altın çerçeve + hafif yükselme */
+/* Seçili taş: sıcak sarı yüz + belirgin altın çerçeve + hafif yükselme (blur yok) */
 .tile::after {
   content: "";
   position: absolute;
@@ -246,68 +223,102 @@ body {
   pointer-events: none;
   opacity: 0;
   box-shadow:
-    inset 0 0 0 calc(var(--w) * 0.07) #e0b23a,
-    inset 0 0 0 calc(var(--w) * 0.1) rgba(255, 232, 160, 0.75),
-    0 0 0 2px rgba(255, 236, 170, 0.9),
-    0 0 12px 3px rgba(255, 196, 70, 0.7);
-  transition: opacity 0.12s ease;
+    inset 0 0 0 calc(var(--w) * 0.075) var(--gold),
+    0 0 0 3px #fff1b8;
 }
 .tile.selected {
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 22%),
-    radial-gradient(120% 90% at 25% 12%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 55%),
-    linear-gradient(160deg, #fffbe6 0%, #fff0c2 55%, #f6df9c 100%);
-  transform: translate(calc(var(--s) * -0.5), calc(var(--s) * -0.5));
-  animation: pop 0.22s ease-out;
+  background: linear-gradient(160deg, #fffbe8 0%, #fff0b8 60%, #f7dc85 100%);
+  transform: translate(calc(var(--s) * -0.6), calc(var(--s) * -0.6));
+  animation: pop 0.18s ease-out;
 }
 .tile.selected::after { opacity: 1; }
 @keyframes pop {
   0% { transform: translate(0, 0) scale(1); }
-  55% { transform: translate(calc(var(--s) * -0.6), calc(var(--s) * -0.6)) scale(1.07); }
-  100% { transform: translate(calc(var(--s) * -0.5), calc(var(--s) * -0.5)) scale(1); }
+  60% { transform: translate(calc(var(--s) * -0.7), calc(var(--s) * -0.7)) scale(1.05); }
+  100% { transform: translate(calc(var(--s) * -0.6), calc(var(--s) * -0.6)) scale(1); }
 }
 .tile:focus-visible::after { opacity: 1; }
 
-/* Eşleşip kaldırılan taş: yukarı süzülüp yumuşakça kaybolur */
+/* Eşleşen taş: yukarı kayıp kaybolur (yalnızca transform + opacity) */
 .tile.gone {
   opacity: 0;
-  transform: translateY(calc(var(--h) * -0.22)) scale(0.82);
+  transform: translateY(calc(var(--h) * -0.2)) scale(0.85);
   pointer-events: none;
   visibility: hidden;
-  animation: none;
-  transition: transform 0.32s cubic-bezier(0.2, 0.7, 0.3, 1), opacity 0.3s ease, visibility 0s linear 0.32s;
+  transition: transform 0.3s ease-out, opacity 0.26s ease, visibility 0s linear 0.3s;
 }
 
-/* Eşleşme anında kısa, yumuşak altın halka (yalnızca transform/opacity) */
+/* Eşleşme anında kısa altın halka (blur yok) */
 .spark {
   position: absolute;
   width: var(--w);
   height: var(--h);
   border-radius: calc(var(--w) * 0.18);
   pointer-events: none;
-  box-shadow: 0 0 0 2px rgba(255, 228, 150, 0.9), 0 0 16px 3px rgba(255, 200, 90, 0.6);
-  animation: spark 0.45s ease-out forwards;
+  box-shadow: 0 0 0 3px var(--gold-light);
+  animation: spark 0.4s ease-out forwards;
   z-index: 99999;
 }
 @keyframes spark {
-  0% { opacity: 0.95; transform: scale(0.92); }
-  100% { opacity: 0; transform: scale(1.35); }
+  0% { opacity: 1; transform: scale(0.95); }
+  100% { opacity: 0; transform: scale(1.3); }
+}
+
+/* İpucu: taşın üstünde ortası boş altın çerçeve, ~2 sn yumuşak yanıp sönme (yalnızca opacity) */
+.hint-ring {
+  position: absolute;
+  width: var(--w);
+  height: var(--h);
+  border-radius: calc(var(--w) * 0.15);
+  pointer-events: none;
+  z-index: 99998;
+  box-shadow:
+    inset 0 0 0 calc(var(--w) * 0.085) var(--gold),
+    0 0 0 3px #fff1b8,
+    0 0 0 6px rgba(217, 165, 32, 0.45);
+  animation: hint-pulse 0.5s ease-in-out 4 alternate;
+}
+@keyframes hint-pulse {
+  from { opacity: 1; }
+  to { opacity: 0.4; }
 }
 
 /* Kapalı taşa dokunma: küçük sallanma */
-.tile.shake { animation: shake 0.35s ease; }
+.tile.shake { animation: shake 0.32s ease; }
 @keyframes shake {
-  20% { transform: translateX(-3px); }
-  40% { transform: translateX(3px); }
-  60% { transform: translateX(-2px); }
-  80% { transform: translateX(2px); }
+  25% { transform: translateX(-3px); }
+  50% { transform: translateX(3px); }
+  75% { transform: translateX(-2px); }
 }
-/* Yanlış eşleşme: kırmızı kısa parlama */
-.tile.wrong { animation: wrong 0.4s ease; }
+/* Yanlış eşleşme: kısa kırmızı çerçeve (filtre yok) */
+.tile.wrong::after {
+  box-shadow: inset 0 0 0 calc(var(--w) * 0.075) #d23a3a;
+  animation: wrong 0.4s ease;
+}
 @keyframes wrong {
-  0%, 100% { filter: none; }
-  40% { filter: drop-shadow(0 0 6px #ff3b3b) saturate(1.4); }
+  0%, 100% { opacity: 0; }
+  30% { opacity: 1; }
 }
+
+/* ---------- Bilgi mesajı ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  top: calc(64px + var(--safe-t));
+  transform: translateX(-50%);
+  z-index: 30;
+  max-width: calc(100vw - 32px);
+  padding: 10px 18px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--ink);
+  background: var(--white);
+  box-shadow: inset 0 0 0 1.5px var(--line), 0 4px 0 #cdb88f;
+  pointer-events: none;
+}
+.toast[hidden] { display: none; }
 
 /* ---------- Dikey ekran önerisi ---------- */
 .rotate-hint {
@@ -322,8 +333,9 @@ body {
   font-size: 14px;
   font-weight: 600;
   text-align: center;
-  background: rgba(30, 16, 8, 0.82);
-  box-shadow: inset 0 0 0 1px rgba(255, 220, 170, 0.18);
+  color: var(--ink);
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--line);
   pointer-events: none;
   z-index: 20;
 }
@@ -336,42 +348,34 @@ body {
   align-items: center;
   justify-content: center;
   padding: calc(16px + var(--safe-t)) calc(16px + var(--safe-r)) calc(16px + var(--safe-b)) calc(16px + var(--safe-l));
-  background: rgba(18, 8, 3, 0.6);
+  background: rgba(60, 42, 25, 0.45);
   z-index: 100;
-  animation: fade-in 0.2s ease;
+  animation: fade-in 0.18s ease;
 }
 .overlay[hidden] { display: none; }
-/* Açık krem, hafif üç boyutlu panel (altın çerçeve yok) */
 .panel {
   position: relative;
   z-index: 2;
-  width: min(420px, 100%);
+  width: min(440px, 100%);
   max-height: 100%;
   overflow: auto;
   text-align: center;
-  padding: 22px;
-  border-radius: 24px;
+  padding: 24px;
+  border-radius: 26px;
   color: var(--ink);
-  background:
-    radial-gradient(120% 70% at 30% 0%, #fffdf7 0%, rgba(255, 253, 247, 0) 70%),
-    linear-gradient(180deg, var(--cream-light) 0%, var(--cream) 100%);
-  box-shadow:
-    inset 0 1px 0 #fff,
-    inset 0 -2px 0 rgba(160, 120, 70, 0.18),
-    0 6px 0 #cdb184,
-    0 7px 0 #a98d60,
-    0 22px 44px rgba(10, 4, 1, 0.55);
-  animation: panel-in 0.28s cubic-bezier(0.2, 0.8, 0.3, 1.15);
+  background: var(--white);
+  box-shadow: inset 0 0 0 1.5px var(--line), 0 6px 0 #d7c39c;
+  animation: panel-in 0.22s ease-out;
 }
-.panel h2 { margin: 0 0 8px; font-family: var(--serif); font-size: 26px; color: var(--red); }
-.panel p { margin: 0 0 18px; font-size: 18px; line-height: 1.4; }
+.panel h2 { margin: 0 0 8px; font-family: var(--serif); font-size: 28px; color: var(--red); }
+.panel p { margin: 0 0 18px; font-size: 19px; line-height: 1.4; }
 .panel .row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 @keyframes fade-in { from { opacity: 0; } }
-@keyframes panel-in { from { opacity: 0; transform: translateY(12px) scale(0.94); } }
+@keyframes panel-in { from { opacity: 0; transform: translateY(10px) scale(0.96); } }
 
-.panel-info { width: min(480px, 100%); text-align: left; }
+.panel-info { width: min(500px, 100%); text-align: left; }
 .panel-info h2 { text-align: center; }
-.rules { margin: 6px 0 18px; padding-left: 22px; font-size: 17px; line-height: 1.45; }
+.rules { margin: 6px 0 18px; padding-left: 22px; font-size: 18px; line-height: 1.45; }
 .rules li { margin: 0 0 8px; }
 .panel-info .btn { display: block; margin: 0 auto; }
 
@@ -386,25 +390,24 @@ body {
   gap: 0;
   padding: calc(12px + var(--safe-t)) 16px calc(12px + var(--safe-b));
 }
-/* Aşama 2.1: logo ile Oyna arasındaki boşluk azaltıldı (önceden 12–28 px);
-   Oyna ile Nasıl Oynanır? arasındaki boşluk aynı kaldı. */
-.splash .menu .splash-logo { margin-bottom: clamp(6px, 1.6vh, 14px); }
-.splash .menu .btn-info { margin-top: clamp(12px, 3.2vh, 28px); }
 .splash-logo {
   width: min(300px, 56vmin, 44vh);
   height: auto;
   border-radius: 22%;
-  box-shadow: 0 16px 34px rgba(12, 4, 1, 0.6), 0 4px 10px rgba(0, 0, 0, 0.35);
-  animation: logo-in 0.6s cubic-bezier(0.2, 0.8, 0.3, 1.2);
+  box-shadow: 0 8px 0 rgba(120, 85, 40, 0.16);
+  animation: logo-in 0.45s ease-out;
 }
-@keyframes logo-in { from { opacity: 0; transform: scale(0.88); } }
+@keyframes logo-in { from { opacity: 0; transform: scale(0.92); } }
+/* Aşama 2.1'de onaylanan sıkı logo–Oyna boşluğu korunur */
+.splash .menu .splash-logo { margin-bottom: clamp(6px, 1.6vh, 14px); }
+.splash .menu .btn-info { margin-top: clamp(12px, 3.2vh, 28px); }
 
 /* ---------- Kazanma ekranı ---------- */
 .victory { background: none; padding: 0; }
 .victory .panel-win {
-  --wt-w: clamp(44px, 10vmin, 70px);
+  --wt-w: clamp(46px, 10vmin, 72px);
   --wt-h: calc(var(--wt-w) * 1.3);
-  width: min(440px, calc(100% - 32px));
+  width: min(460px, calc(100% - 32px));
   margin-top: calc(var(--wt-h) * 0.5);
   padding-top: calc(var(--wt-h) * 0.72 + 12px);
   overflow: visible;
@@ -420,44 +423,27 @@ body {
   --h: var(--wt-h);
   --s: calc(var(--wt-w) * 0.11);
 }
-/* Aşama 2.1: yan taşlar ortadakinin altına biraz daha girer, daha az eğik ve daha alçak durur;
-   panelin üst kenarına oturur. Işık sol üstten: gölgeler sağ alta düşer. */
 .win-tiles .deco-tile { z-index: 1; }
 .win-tiles .w1 { left: calc(var(--w) * 0.22); top: calc(var(--h) * 0.13); transform: rotate(-7deg); }
 .win-tiles .w2 { left: calc(var(--w) * 1); top: 0; z-index: 3; }
 .win-tiles .w3 { left: calc(var(--w) * 1.78); top: calc(var(--h) * 0.13); transform: rotate(7deg); }
-/* Ortadaki taşın yan taşların üzerine düşen yumuşak gölgesi */
-.win-tiles .w2 {
-  box-shadow:
-    inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.95),
-    inset -1.5px -1.5px 0 rgba(160, 120, 65, 0.3),
-    inset 0 0 0 1px rgba(120, 88, 40, 0.22),
-    calc(var(--s) * 0.3) calc(var(--s) * 0.3) 0 #f1e3c1,
-    calc(var(--s) * 0.55) calc(var(--s) * 0.55) 0 #dcc796,
-    calc(var(--s) * 0.78) calc(var(--s) * 0.78) 0 var(--tile-green),
-    var(--s) var(--s) 0 #106a48,
-    calc(var(--s) + 1px) calc(var(--s) + 1px) 0 var(--tile-green-dark),
-    calc(var(--s) + 4px) calc(var(--s) + 3px) calc(var(--s) * 1.6) rgba(40, 18, 5, 0.38),
-    -2px calc(var(--s) + 2px) calc(var(--s) * 1.4) rgba(40, 18, 5, 0.22);
-}
-/* Panele temas gölgesi: taşların oturduğu yerde yumuşak, sağa kaymış bir gölge */
+/* Panele temas gölgesi (statik, tek sefer çizilir) */
 .win-tiles::before {
   content: "";
   position: absolute;
   z-index: 0;
-  left: 8%;
-  width: 92%;
-  bottom: calc(var(--h) * -0.22);
-  height: calc(var(--h) * 0.34);
+  left: 10%;
+  width: 90%;
+  bottom: calc(var(--h) * -0.16);
+  height: calc(var(--h) * 0.26);
   border-radius: 50%;
-  background: radial-gradient(ellipse 50% 50% at 54% 45%, rgba(70, 35, 10, 0.32) 0%, rgba(70, 35, 10, 0.14) 55%, rgba(70, 35, 10, 0) 100%);
-  filter: blur(2px);
+  background: radial-gradient(ellipse 50% 50% at 54% 45%, rgba(110, 75, 30, 0.22) 0%, rgba(110, 75, 30, 0) 100%);
 }
-.win-title { font-family: var(--serif); font-size: 46px; line-height: 1.05; margin: 6px 0 8px; color: var(--red); }
-.panel-win p { font-size: 19px; color: var(--ink); }
-.panel-win .btn-big { min-width: 240px; }
+.win-title { font-family: var(--serif); font-size: 48px; line-height: 1.05; margin: 6px 0 8px; color: var(--red); }
+.panel-win p { font-size: 20px; color: var(--ink); }
+.panel-win .btn-big { min-width: 250px; }
 
-/* ---------- Konfeti (hafif altın) ---------- */
+/* ---------- Konfeti (yalnızca transform + opacity) ---------- */
 .confetti {
   position: absolute;
   inset: 0;
@@ -475,9 +461,24 @@ body {
   animation: fall var(--dur, 2.4s) cubic-bezier(0.25, 0.6, 0.4, 1) var(--delay, 0s) forwards;
 }
 @keyframes fall {
-  0% { opacity: 0.95; transform: translate3d(0, 0, 0) rotate(0deg); }
-  85% { opacity: 0.95; }
+  0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg); }
+  85% { opacity: 1; }
   100% { opacity: 0; transform: translate3d(var(--dx, 0px), 105vh, 0) rotate(var(--rot, 540deg)); }
+}
+
+/* ---------- Hız ölçer (yalnızca ?hiz ile görünür) ---------- */
+.perf-meter {
+  position: fixed;
+  left: calc(8px + var(--safe-l));
+  bottom: calc(8px + var(--safe-b));
+  z-index: 200;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font: 700 13px/1.35 ui-monospace, Menlo, monospace;
+  color: #fff;
+  background: rgba(30, 20, 12, 0.82);
+  pointer-events: none;
+  white-space: pre;
 }
 
 /* ---------- Alçak (yatay telefon) ekranlar ---------- */
@@ -493,6 +494,7 @@ body {
   .ico-play { width: 26px; height: 26px; }
   .btn-info { min-height: 40px; font-size: 15px; }
   .splash-logo { width: min(300px, 40vh); }
+  .toast { top: calc(50px + var(--safe-t)); font-size: 15px; }
   .panel { padding: 14px 18px; }
   .panel h2 { font-size: 22px; }
   .panel p { margin-bottom: 12px; font-size: 16px; }
@@ -500,6 +502,25 @@ body {
   .rules li { margin-bottom: 4px; }
   .win-title { font-size: 34px; margin: 2px 0 4px; }
   .victory .panel-win { --wt-w: clamp(38px, 10vmin, 52px); }
+}
+
+/* ---------- Dar (dikey telefon) ekranlar ---------- */
+@media (max-width: 600px) {
+  .topbar { gap: 8px; }
+  .stats { gap: 6px; min-width: 0; }
+  .stat { min-width: 0; flex: 1 1 0; max-width: 92px; padding: 3px 4px 4px; }
+  .stat-label { font-size: 11px; white-space: nowrap; }
+  .actions { gap: 6px; }
+  .actions .btn {
+    flex-direction: column;
+    gap: 1px;
+    min-width: 58px;
+    min-height: 44px;
+    padding: 3px 8px;
+    font-size: 11px;
+    line-height: 1.1;
+  }
+  .actions .btn .ico { width: 20px; height: 20px; }
 }
 
 /* ---------- Hareket azaltma tercihi ---------- */

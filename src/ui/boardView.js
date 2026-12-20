@@ -1,7 +1,7 @@
 // MAHJIQ — Oyun masası görünümü (DOM)
 // Motoru yalnızca okur; değişiklikleri game.tap() üzerinden yapar.
 
-import { faceSVG } from './faces.js';
+import { faceImage } from './faces.js';
 
 const COLS = 15; // Kaplumbağa: 30 yarım birim = 15 taş genişliği
 const ROWS = 8; //  16 yarım birim = 8 taş yüksekliği
@@ -21,6 +21,9 @@ export class BoardView {
     stage.appendChild(this.board);
     this.els = [];
     this.tileW = 0;
+    this.hintRings = [];
+    this.hintTimer = null;
+    this.hintPair = null;
 
     // Dokunmatik ve fare için tek olay: pointerdown → gecikmesiz tepki.
     this.board.addEventListener('pointerdown', (e) => {
@@ -44,26 +47,48 @@ export class BoardView {
     this.ro.observe(stage);
   }
 
+  /**
+   * Masayı kurar. Aşama 3.2 (performans): aynı dizilimle yeni oyun başlarsa taş öğeleri
+   * yeniden yaratılmaz; yalnızca yüz görseli, etiket ve durum güncellenir. Yüzler hazır
+   * (önbellekli) arka plan görselleridir; 144 ayrı SVG ağacı kurulmaz.
+   */
   build() {
-    this.board.textContent = '';
-    this.els = this.game.tiles.map((t) => {
-      const el = document.createElement('div');
-      el.className = 'tile';
-      el.dataset.id = String(t.id);
-      el.tabIndex = 0;
-      el.setAttribute('role', 'button');
+    const tiles = this.game.tiles;
+    for (const extra of this.board.querySelectorAll('.spark, .hint-ring')) extra.remove();
+    const sameShape =
+      this.els.length === tiles.length &&
+      tiles.every((t, i) => this.els[i].dataset.pos === `${t.col},${t.row},${t.z}`);
+    if (!sameShape) {
+      this.board.textContent = '';
+      const frag = document.createDocumentFragment();
+      this.els = tiles.map((t) => {
+        const el = document.createElement('div');
+        el.dataset.id = String(t.id);
+        el.dataset.pos = `${t.col},${t.row},${t.z}`;
+        el.tabIndex = 0;
+        el.setAttribute('role', 'button');
+        // Arkadakiler önce: üst katman üstte; aynı katmanda soldan sağa, yukarıdan aşağı.
+        el.style.zIndex = String(t.z * 1000 + t.row * 32 + t.col + 1);
+        const face = document.createElement('div');
+        face.className = 'face';
+        el.appendChild(face);
+        frag.appendChild(el);
+        return el;
+      });
+      this.board.appendChild(frag);
+    }
+    tiles.forEach((t, i) => {
+      const el = this.els[i];
+      el.className = t.removed ? 'tile gone' : 'tile';
       el.setAttribute('aria-label', t.face.label);
-      // Arkadakiler önce: üst katman üstte; aynı katmanda soldan sağa, yukarıdan aşağı.
-      el.style.zIndex = String(t.z * 1000 + t.row * 32 + t.col + 1);
-      el.innerHTML = `<div class="face">${faceSVG(t.face)}</div>`;
-      if (t.removed) el.classList.add('gone');
-      this.board.appendChild(el);
-      return el;
+      el.firstChild.style.backgroundImage = faceImage(t.face);
     });
+    if (sameShape) return; // konumlar zaten doğru; yeniden ölçmeye gerek yok
     this.layout();
   }
 
   layout() {
+    this.clearHint(); // ekran boyutu değişirse vurgu yeniden konumlanmak yerine kaldırılır
     const W = this.stage.clientWidth;
     const H = this.stage.clientHeight;
     if (!W || !H) return;
@@ -93,6 +118,8 @@ export class BoardView {
   }
 
   onEvent(ev) {
+    // Oyuncu herhangi bir taşa dokunursa (ya da yeni oyun başlarsa) ipucu vurgusu temizlenir
+    if (ev.type !== 'ignored') this.clearHint();
     switch (ev.type) {
       case 'new':
         this.build();
@@ -124,6 +151,37 @@ export class BoardView {
     }
   }
 
+  /**
+   * İpucu: iki taşın üstüne ~2 sn altın çerçeve. Taşları taşımaz/büyütmez; oyunu değiştirmez.
+   * Hareketi Azalt açıksa çerçeve yanıp sönmez, sabit durur (yine ~2 sn sonra kalkar).
+   */
+  showHint(pair, duration = 2000) {
+    this.clearHint();
+    this.hintPair = [...pair];
+    for (const id of pair) {
+      const el = this.els[id];
+      if (!el) continue;
+      el.classList.add('hinted');
+      const ring = document.createElement('div');
+      ring.className = 'hint-ring';
+      ring.dataset.for = String(id);
+      ring.style.left = el.style.left;
+      ring.style.top = el.style.top;
+      this.board.appendChild(ring);
+      this.hintRings.push(ring);
+    }
+    this.hintTimer = setTimeout(() => this.clearHint(), duration);
+  }
+
+  clearHint() {
+    if (this.hintTimer) clearTimeout(this.hintTimer);
+    this.hintTimer = null;
+    for (const r of this.hintRings) r.remove();
+    this.hintRings = [];
+    if (this.hintPair) for (const id of this.hintPair) this.els[id]?.classList.remove('hinted');
+    this.hintPair = null;
+  }
+
   /** Eşleşen taşın yerinde kısa bir altın halka (yalnızca görsel; dokunmayı engellemez). */
   spark(el) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -135,10 +193,13 @@ export class BoardView {
     setTimeout(() => s.remove(), 500);
   }
 
+  /** Kısa geri bildirim animasyonu. Zorla yeniden ölçme (reflow) yapmaz: eski tabletlerde
+   *  dokunuş anında tüm masanın yeniden hesaplanmasını önler. */
   flash(el, cls) {
     el.classList.remove(cls);
-    void el.offsetWidth; // animasyonu yeniden başlat
-    el.classList.add(cls);
-    setTimeout(() => el.classList.remove(cls), 400);
+    requestAnimationFrame(() => {
+      el.classList.add(cls);
+      setTimeout(() => el.classList.remove(cls), 400);
+    });
   }
 }
