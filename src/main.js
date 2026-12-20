@@ -56,9 +56,9 @@ function setStat(el, value, animate) {
   if (el.textContent === text) return;
   el.textContent = text;
   if (animate) {
+    // Zorla yeniden ölçme (reflow) yapmadan animasyonu yeniden başlat
     el.classList.remove('bump');
-    void el.offsetWidth; // animasyonu yeniden başlat
-    el.classList.add('bump');
+    requestAnimationFrame(() => el.classList.add('bump'));
   }
 }
 
@@ -73,7 +73,7 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 function celebrate() {
   if (reduceMotion.matches) return;
   // Yalnızca hafif altın tonları (brief: sade altın konfeti)
-  const colors = ['#d4af37', '#f2d57a', '#b8892a', '#fbe7a8'];
+  const colors = ['#d9a520', '#f6d77a', '#b3171f', '#1e8a5a'];
   const box = document.createElement('div');
   box.className = 'confetti';
   box.setAttribute('aria-hidden', 'true');
@@ -153,6 +153,60 @@ $('#stage').addEventListener('board-layout', (e) => {
 });
 
 game.newGame();
+
+// ---------- Hız ölçer (yalnızca adres ?hiz ile açılırsa) ----------
+// Gerçek cihazda (ör. annenin tableti) ölçüm almak için: https://…/mahjiq/?hiz
+// Gösterir: son dokunuştan ekrana süre, son 10 dokunuşun ortancası, Yeni Oyun süresi, kare hızı.
+if (new URLSearchParams(location.search).has('hiz')) {
+  const box = document.createElement('div');
+  box.className = 'perf-meter';
+  box.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(box);
+  const taps = [];
+  let lastTap = '–';
+  let lastNew = '–';
+  let fps = '–';
+  const med = (a) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : '–');
+  const render = () => {
+    box.textContent = `Dokunma: ${lastTap} ms (ortanca ${med(taps)} ms)\nYeni oyun: ${lastNew} ms\nKare hızı: ${fps} fps`;
+  };
+  // Dokunma: parmağın değdiği an (event.timeStamp) → değişikliğin çizildiği kare
+  document.querySelector('#stage').addEventListener('pointerdown', (e) => {
+    const t0 = e.timeStamp;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      lastTap = Math.round(performance.now() - t0);
+      taps.push(lastTap);
+      if (taps.length > 10) taps.shift();
+      render();
+    }));
+  }, true);
+  // Yeni oyun: başlatma → ekranda görünme
+  const origNew = game.newGame.bind(game);
+  game.newGame = (...args) => {
+    const t0 = performance.now();
+    const r = origNew(...args);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      lastNew = Math.round(performance.now() - t0);
+      render();
+    }));
+    return r;
+  };
+  // Kare hızı: son 1 saniyede çizilen kare sayısı
+  let frames = 0;
+  let since = performance.now();
+  const loop = (t) => {
+    frames++;
+    if (t - since >= 1000) {
+      fps = Math.round((frames * 1000) / (t - since));
+      frames = 0;
+      since = t;
+      render();
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  render();
+}
 
 // Test ve hata ayıklama için (oyuncu görmez)
 window.__mahjiq = { game, view, hinter };

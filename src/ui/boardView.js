@@ -1,7 +1,7 @@
 // MAHJIQ — Oyun masası görünümü (DOM)
 // Motoru yalnızca okur; değişiklikleri game.tap() üzerinden yapar.
 
-import { faceSVG } from './faces.js';
+import { faceImage } from './faces.js';
 
 const COLS = 15; // Kaplumbağa: 30 yarım birim = 15 taş genişliği
 const ROWS = 8; //  16 yarım birim = 8 taş yüksekliği
@@ -47,22 +47,43 @@ export class BoardView {
     this.ro.observe(stage);
   }
 
+  /**
+   * Masayı kurar. Aşama 3.2 (performans): aynı dizilimle yeni oyun başlarsa taş öğeleri
+   * yeniden yaratılmaz; yalnızca yüz görseli, etiket ve durum güncellenir. Yüzler hazır
+   * (önbellekli) arka plan görselleridir; 144 ayrı SVG ağacı kurulmaz.
+   */
   build() {
-    this.board.textContent = '';
-    this.els = this.game.tiles.map((t) => {
-      const el = document.createElement('div');
-      el.className = 'tile';
-      el.dataset.id = String(t.id);
-      el.tabIndex = 0;
-      el.setAttribute('role', 'button');
+    const tiles = this.game.tiles;
+    for (const extra of this.board.querySelectorAll('.spark, .hint-ring')) extra.remove();
+    const sameShape =
+      this.els.length === tiles.length &&
+      tiles.every((t, i) => this.els[i].dataset.pos === `${t.col},${t.row},${t.z}`);
+    if (!sameShape) {
+      this.board.textContent = '';
+      const frag = document.createDocumentFragment();
+      this.els = tiles.map((t) => {
+        const el = document.createElement('div');
+        el.dataset.id = String(t.id);
+        el.dataset.pos = `${t.col},${t.row},${t.z}`;
+        el.tabIndex = 0;
+        el.setAttribute('role', 'button');
+        // Arkadakiler önce: üst katman üstte; aynı katmanda soldan sağa, yukarıdan aşağı.
+        el.style.zIndex = String(t.z * 1000 + t.row * 32 + t.col + 1);
+        const face = document.createElement('div');
+        face.className = 'face';
+        el.appendChild(face);
+        frag.appendChild(el);
+        return el;
+      });
+      this.board.appendChild(frag);
+    }
+    tiles.forEach((t, i) => {
+      const el = this.els[i];
+      el.className = t.removed ? 'tile gone' : 'tile';
       el.setAttribute('aria-label', t.face.label);
-      // Arkadakiler önce: üst katman üstte; aynı katmanda soldan sağa, yukarıdan aşağı.
-      el.style.zIndex = String(t.z * 1000 + t.row * 32 + t.col + 1);
-      el.innerHTML = `<div class="face">${faceSVG(t.face)}</div>`;
-      if (t.removed) el.classList.add('gone');
-      this.board.appendChild(el);
-      return el;
+      el.firstChild.style.backgroundImage = faceImage(t.face);
     });
+    if (sameShape) return; // konumlar zaten doğru; yeniden ölçmeye gerek yok
     this.layout();
   }
 
@@ -172,10 +193,13 @@ export class BoardView {
     setTimeout(() => s.remove(), 500);
   }
 
+  /** Kısa geri bildirim animasyonu. Zorla yeniden ölçme (reflow) yapmaz: eski tabletlerde
+   *  dokunuş anında tüm masanın yeniden hesaplanmasını önler. */
   flash(el, cls) {
     el.classList.remove(cls);
-    void el.offsetWidth; // animasyonu yeniden başlat
-    el.classList.add(cls);
-    setTimeout(() => el.classList.remove(cls), 400);
+    requestAnimationFrame(() => {
+      el.classList.add(cls);
+      setTimeout(() => el.classList.remove(cls), 400);
+    });
   }
 }

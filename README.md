@@ -32,6 +32,13 @@ Telefon, tablet ve tarayıcıda çalışır; ana ekrana eklenebilir (PWA) ve int
 - Seçim, eşleşme ve kazanma animasyonları; "Hareketi Azalt" ayarına uyum
 - Taş boyutları ve dokunma alanları Aşama 1 ile birebir aynı (testle korunuyor)
 
+**Aşama 3.2 — Aydınlık görünüm ve tablet performansı** (ilk taslak, onay bekliyor)
+
+- Koyu ceviz masa ve arka plan fotoğrafları kaldırıldı; açık krem, ferah, yüksek kontrastlı görünüm
+- Eski tabletler için: oyun masasında bulanık gölge ve filtre yok, taş yüzleri önbellekli görsel,
+  Yeni Oyun'da taşlar yeniden yaratılmıyor, dokunuşta zorla yeniden ölçme (reflow) yok
+- Gizli hız ölçer: adresin sonuna `?hiz` ekleyin (dokunma gecikmesi, yeni oyun süresi, kare hızı)
+
 **Aşama 3.1 — İpucu** (önizlemede, onay bekliyor)
 
 - Üst çubukta İpucu düğmesi: eşleşebilecek iki serbest taş ~2 saniye altın çerçeveyle gösterilir
@@ -58,7 +65,6 @@ src/ui/                 Arayüz
   faces.js              Taş yüzleri (özgün SVG çizimler)
 assets/brand/original/  Orijinal marka görselleri (değiştirilmez)
 assets/icons/           Uygulama ikonları (orijinalden boyutlandırılmış)
-assets/bg/              Masa arka planları (WebP); original/ içinde kaynak PNG'ler
 tools/make_icons.py     İkonları orijinalden yeniden üretir
 manifest.webmanifest    PWA bilgileri
 sw.js                   Çevrimdışı çalışma

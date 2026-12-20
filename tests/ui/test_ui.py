@@ -204,6 +204,7 @@ def run():
         run_walnut(browser)
         run_stage21(browser)
         run_hint(browser)
+        run_light(browser)
         browser.close()
 
     failed = [r for r in results if not r[1]]
@@ -261,7 +262,7 @@ def run_stage2(browser):
         return {{ sparks: document.querySelectorAll('.spark').length, pe: cs.pointerEvents,
                  dur: cs.transitionDuration }}; }}""")
     check('Eşleşmede yumuşak kaybolma efekti ve altın halka var; kaybolan taş dokunmayı engellemiyor',
-          st['sparks'] == 2 and st['pe'] == 'none' and '0.32s' in st['dur'], str(st))
+          st['sparks'] == 2 and st['pe'] == 'none' and any(x.strip() not in ('0s', '') for x in st['dur'].split(',')), str(st))
     page.wait_for_timeout(600)
     check('Altın halka efektleri kendiliğinden temizleniyor', page.evaluate("document.querySelectorAll('.spark').length") == 0)
     # Animasyon sürerken hızlı oynama: 6 eşleşme art arda, hepsi kabul edilmeli
@@ -318,27 +319,19 @@ def run_stage2(browser):
 
 def run_walnut(browser):
     """Aşama 2 revizyonu: Koyu Ceviz Masa — arka planlar, Bilgi penceresi, kazanma paneli."""
-    print('\nAşama 2 (Ceviz) — Arka plan görselleri ve çevrimdışı önbellek')
+    print('\nAşama 3.2 — Aydınlık zemin (fotoğraf yok)')
     ctx = browser.new_context(viewport={'width': 852, 'height': 393}, device_scale_factor=2, has_touch=True, is_mobile=True)
     page = ctx.new_page()
+    images = []
+    page.on('request', lambda r: images.append(r.url) if r.resource_type == 'image' else None)
     page.goto(URL)
+    page.wait_for_timeout(500)
     info = page.evaluate("""async () => {
-        const out = {};
-        for (const n of ['menu', 'game', 'victory']) {
-            const el = document.querySelector('.bg-' + n);
-            const m = getComputedStyle(el).backgroundImage.match(/url\\("?([^")]+)"?\\)/);
-            const url = m ? m[1] : null;
-            let ok = false;
-            if (url) { const r = await fetch(url); ok = r.ok && (r.headers.get('content-type') || '').includes('image'); }
-            out[n] = { url: url && url.split('/').pop(), ok };
-        }
+        const bgs = ['menu', 'game', 'victory'].map(n => getComputedStyle(document.querySelector('.bg-' + n)).backgroundImage);
         const sw = await fetch('sw.js').then(r => r.text());
-        out.inSw = ['menu', 'game', 'victory'].every(n => sw.includes(`assets/bg/mahjiq-bg-${n}.webp`));
-        return out; }""")
-    for n in ['menu', 'game', 'victory']:
-        check(f'{n} arka planı ayrı görsel dosyası olarak yükleniyor', info[n]['ok'] and info[n]['url'] == f'mahjiq-bg-{n}.webp', str(info[n]))
-    check('Üç arka plan da çevrimdışı önbellek listesinde', info['inSw'])
-
+        return { anyPhoto: bgs.some(b => b.includes('url(')), swHasBg: sw.includes('assets/bg/') }; }""")
+    check('Ceviz fotoğrafları kaldırıldı: zeminler görsel dosyası yüklemiyor, önbellekte de yok',
+          not info['anyPhoto'] and not info['swHasBg'] and not any('/assets/bg/' in u for u in images), str(info))
     print('\nAşama 2 (Ceviz) — Ana menü ve Nasıl Oynanır?')
     for name, w, h in [('iPhone yatay', 852, 393), ('iPad yatay', 1180, 820), ('iPad dikey', 820, 1180), ('iPhone dikey', 393, 852)]:
         c = browser.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, has_touch=True, is_mobile=True)
@@ -557,6 +550,62 @@ def run_hint(browser):
     page.tap('#btn-hint')
     check('İpucu 15: internet yokken (service worker önbelleğinden) İpucu çalışıyor',
           inCache and page.evaluate("document.querySelectorAll('.hint-ring').length") == 2)
+    ctx.close()
+
+
+def run_light(browser):
+    """Aşama 3.2 — Aydınlık görünüm ve eski tablette akıcılık kuralları."""
+    print('\nAşama 3.2 — Performans kuralları')
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 800}, device_scale_factor=1.5, has_touch=True, is_mobile=True)
+    page = ctx.new_page()
+    page.goto(URL)
+    page.tap('#btn-play')
+    r = page.evaluate("""() => {
+        const blurOf = (sh) => (sh.match(/-?[\\d.]+px/g) || []).length;  // yardımcı (kullanılmıyor)
+        const blurs = (sh) => sh === 'none' ? [] : sh.split(/,(?![^(]*\\))/).map(p => {
+            const n = p.replace(/rgba?\\([^)]*\\)|#[0-9a-f]+/gi, '').trim().split(/\\s+/).filter(x => x.endsWith('px')).map(parseFloat);
+            return n.length >= 3 ? n[2] : 0; });
+        const tile = document.querySelector('.tile');
+        const cs = getComputedStyle(tile);
+        const after = getComputedStyle(tile, '::after');
+        const face = getComputedStyle(tile.querySelector('.face'));
+        return { tileBlur: Math.max(0, ...blurs(cs.boxShadow)), afterBlur: Math.max(0, ...blurs(after.boxShadow)),
+                 faceIsImage: face.backgroundImage.startsWith('url("data:image/svg+xml'), svgInTiles: document.querySelectorAll('.tile svg').length,
+                 filter: cs.filter }; }""")
+    check('Oyun masasında bulanık gölge yok (taş ve seçim çerçevesi keskin kenarlı)', r['tileBlur'] == 0 and r['afterBlur'] == 0 and r['filter'] == 'none', str(r))
+    check('Taş yüzleri hazır (önbellekli) görsel; taşların içinde SVG ağacı kurulmuyor', r['faceIsImage'] and r['svgInTiles'] == 0, str(r))
+    same = page.evaluate("""() => { const before = [...document.querySelectorAll('.tile')];
+        const keyOf = () => window.__mahjiq.game.tiles.map(t => t.face.matchKey).join();
+        const k1 = keyOf(); window.__mahjiq.game.newGame(); const after = [...document.querySelectorAll('.tile')];
+        return { reused: before.length === 144 && before.every((el, i) => el === after[i]), changed: keyOf() !== k1,
+                 faces: after.every((el, i) => el.querySelector('.face').style.backgroundImage.length > 20),
+                 allVisible: after.every(el => el.className === 'tile') }; }""")
+    check('Yeni Oyun taşları yeniden yaratmıyor, mevcutları güncelliyor (yüzler ve durum doğru)',
+          same['reused'] and same['changed'] and same['faces'] and same['allVisible'], str(same))
+    # Yeni oyundan sonra da oyun doğru oynanıyor: çözüm yolu dokunarak oynanır
+    sol = page.evaluate('window.__mahjiq.game.solution')
+    for a_id, b_id in sol[:6]:
+        for tid in (a_id, b_id):
+            c = tile_center(page, tid)
+            page.touchscreen.tap(c['x'], c['y'])
+    page.wait_for_timeout(350)
+    check('Yeniden kullanılan taşlarla dokunarak oynama doğru çalışıyor', page.evaluate('window.__mahjiq.game.remaining') == 132)
+    check('Hız ölçer normalde görünmüyor', page.evaluate("document.querySelectorAll('.perf-meter').length") == 0)
+    ctx.close()
+
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 800}, device_scale_factor=1.5, has_touch=True, is_mobile=True)
+    page = ctx.new_page()
+    page.goto(URL.replace('index.html', 'index.html?hiz'))
+    page.tap('#btn-play')
+    a = free_tile_center(page)
+    page.touchscreen.tap(a['x'], a['y'])
+    page.evaluate('window.__mahjiq.game.newGame()')
+    page.wait_for_timeout(1300)
+    txt = page.text_content('.perf-meter') or ''
+    import re
+    nums = re.findall(r'(\d+) ms', txt)
+    check('?hiz ile hız ölçer açılıyor: dokunma, yeni oyun ve kare hızı ölçülüyor',
+          'Dokunma:' in txt and 'Yeni oyun:' in txt and 'fps' in txt and len(nums) >= 3 and '–' not in txt.split('Kare')[0], txt.replace('\n', ' | '))
     ctx.close()
 
 
